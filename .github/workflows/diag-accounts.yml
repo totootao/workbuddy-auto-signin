@@ -1,0 +1,46 @@
+name: 诊断 - 查看 Actions 中的账号身份
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  diag:
+    runs-on: ubuntu-latest
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 生成脱敏账号标识（不含 token）
+        env:
+          W_UID: ${{ secrets.WB_UID }}
+          W_EMAIL: ${{ secrets.WB_EMAIL }}
+          W_DOMAIN: ${{ secrets.WB_DOMAIN }}
+          W_EP: ${{ secrets.WB_ENDPOINT }}
+          L_UID: ${{ secrets.LOCAL_WB_UID }}
+          L_EMAIL: ${{ secrets.LOCAL_WB_EMAIL }}
+          L_DOMAIN: ${{ secrets.LOCAL_WB_DOMAIN }}
+          L_EP: ${{ secrets.LOCAL_WB_ENDPOINT }}
+        run: |
+          {
+            echo "=== WB_* (原账号) ==="
+            echo "uid_prefix=${W_UID:0:8}"
+            echo "email=$W_EMAIL"
+            echo "domain=$W_DOMAIN"
+            echo "endpoint=$W_EP"
+            echo ""
+            echo "=== LOCAL_WB_* (本机账号) ==="
+            echo "uid_prefix=${L_UID:0:8}"
+            echo "email=$L_EMAIL"
+            echo "domain=$L_DOMAIN"
+            echo "endpoint=$L_EP"
+          } > diag-accounts.txt
+
+      - name: 提交诊断结果
+        run: |
+          git config user.name "diag-bot"
+          git config user.email "diag@local"
+          git add diag-accounts.txt
+          git commit -m "chore: temp account diag" && git push
