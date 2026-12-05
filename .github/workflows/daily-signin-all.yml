@@ -1,0 +1,136 @@
+name: WorkBuddy 每日自动签到（双账号）
+
+# 每天北京时间 00:05（UTC 16:05）自动签到两个 WorkBuddy 账号；也可在 Actions 页面手动触发。
+# 两个账号分别由 WB_* 与 LOCAL_WB_* Secrets 提供凭据，各自独立 job，互不干扰。
+# 每个 job 都真实传递签到退出码，任一账号失败只影响它自己，不影响另一账号。
+on:
+  schedule:
+    - cron: '5 16 * * *'
+  workflow_dispatch:
+
+jobs:
+  # 原账号（沿用原有 WB_* Secrets）
+  signin-main:
+    name: 原账号签到
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 准备 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 从 Secrets 生成临时凭据文件
+        env:
+          WB_ACCESS_TOKEN: ${{ secrets.WB_ACCESS_TOKEN }}
+          WB_UID: ${{ secrets.WB_UID }}
+          WB_EMAIL: ${{ secrets.WB_EMAIL }}
+          WB_ENDPOINT: ${{ secrets.WB_ENDPOINT }}
+          WB_DOMAIN: ${{ secrets.WB_DOMAIN }}
+          WB_ENTERPRISE_ID: ${{ secrets.WB_ENTERPRISE_ID }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+
+          token = os.environ.get("WB_ACCESS_TOKEN", "").strip()
+          uid = os.environ.get("WB_UID", "").strip()
+          if not token or not uid:
+              print("缺少 Secrets：请设置 WB_ACCESS_TOKEN 和 WB_UID")
+              sys.exit(1)
+
+          auth = {"accessToken": token}
+          account = {"uid": uid}
+          endpoint = os.environ.get("WB_ENDPOINT", "").strip()
+          domain = os.environ.get("WB_DOMAIN", "").strip()
+          email = os.environ.get("WB_EMAIL", "").strip()
+          enterprise = os.environ.get("WB_ENTERPRISE_ID", "").strip()
+          if endpoint:
+              auth["endpoint"] = endpoint
+          if domain:
+              auth["domain"] = domain
+          if email:
+              account["email"] = email
+          if enterprise:
+              account["enterpriseId"] = enterprise
+
+          with open("auth.json", "w", encoding="utf-8") as f:
+              json.dump({"auth": auth, "account": account}, f, ensure_ascii=False)
+          print("凭据文件已生成（内容已隐藏）")
+          PY
+
+      - name: 执行签到 + 成长中心
+        env:
+          WORKBUDDY_AUTH_FILE: ${{ github.workspace }}/auth.json
+        run: |
+          python3 signin.py auto
+          rc=$?
+          echo "SIGNIN_EXIT=$rc"
+          exit $rc
+
+      - name: 清理临时凭据
+        if: always()
+        run: rm -f auth.json
+
+  # 本机账号（沿用独立的 LOCAL_WB_* Secrets）
+  signin-local:
+    name: 本机账号签到
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: 检出代码
+        uses: actions/checkout@v4
+
+      - name: 准备 Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: 从 Secrets 生成临时凭据文件
+        env:
+          WB_ACCESS_TOKEN: ${{ secrets.LOCAL_WB_ACCESS_TOKEN }}
+          WB_UID: ${{ secrets.LOCAL_WB_UID }}
+          WB_EMAIL: ${{ secrets.LOCAL_WB_EMAIL }}
+          WB_DOMAIN: ${{ secrets.LOCAL_WB_DOMAIN }}
+          WB_ENDPOINT: ${{ secrets.LOCAL_WB_ENDPOINT }}
+        run: |
+          python3 - <<'PY'
+          import json, os, sys
+
+          token = os.environ.get("WB_ACCESS_TOKEN", "").strip()
+          uid = os.environ.get("WB_UID", "").strip()
+          if not token or not uid:
+              print("缺少 Secrets：请设置 LOCAL_WB_ACCESS_TOKEN 和 LOCAL_WB_UID")
+              sys.exit(1)
+
+          auth = {"accessToken": token}
+          account = {"uid": uid}
+          domain = os.environ.get("WB_DOMAIN", "").strip()
+          email = os.environ.get("WB_EMAIL", "").strip()
+          endpoint = os.environ.get("WB_ENDPOINT", "").strip()
+          if domain:
+              auth["domain"] = domain
+          if endpoint:
+              auth["endpoint"] = endpoint
+          if email:
+              account["email"] = email
+
+          with open("auth.json", "w", encoding="utf-8") as f:
+              json.dump({"auth": auth, "account": account}, f, ensure_ascii=False)
+          print("凭据文件已生成（内容已隐藏）")
+          PY
+
+      - name: 执行签到 + 成长中心
+        env:
+          WORKBUDDY_AUTH_FILE: ${{ github.workspace }}/auth.json
+        run: |
+          python3 signin.py auto
+          rc=$?
+          echo "SIGNIN_EXIT=$rc"
+          exit $rc
+
+      - name: 清理临时凭据
+        if: always()
+        run: rm -f auth.json
