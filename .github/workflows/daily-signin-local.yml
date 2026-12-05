@@ -59,7 +59,9 @@ jobs:
           WORKBUDDY_AUTH_FILE: ${{ github.workspace }}/auth.json
         run: |
           python3 signin.py auto
-          echo "SIGNIN_EXIT=$?"
+          rc=$?
+          echo "SIGNIN_EXIT=$rc"
+          exit $rc
 
       - name: 清理临时凭据
         if: always()
