@@ -26,6 +26,7 @@ jobs:
           WB_UID: ${{ secrets.LOCAL_WB_UID }}
           WB_EMAIL: ${{ secrets.LOCAL_WB_EMAIL }}
           WB_DOMAIN: ${{ secrets.LOCAL_WB_DOMAIN }}
+          WB_ENDPOINT: ${{ secrets.LOCAL_WB_ENDPOINT }}
         run: |
           python3 - <<'PY'
           import json, os, sys
@@ -40,8 +41,11 @@ jobs:
           account = {"uid": uid}
           domain = os.environ.get("WB_DOMAIN", "").strip()
           email = os.environ.get("WB_EMAIL", "").strip()
+          endpoint = os.environ.get("WB_ENDPOINT", "").strip()
           if domain:
               auth["domain"] = domain
+          if endpoint:
+              auth["endpoint"] = endpoint
           if email:
               account["email"] = email
 
